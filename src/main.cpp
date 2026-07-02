@@ -17,6 +17,7 @@
 #include <windows.h>
 #include <d3d11.h>
 #include <dwmapi.h>
+#include <wtsapi32.h>
 
 #include "capture_wgc.h"
 #include "capture_dxgi.h"
@@ -611,6 +612,7 @@ static bool isIdle(DWORD ms) {
 
 // ---- Renderer process management (monitor mode) ----
 static PROCESS_INFORMATION g_pi = {};
+static bool g_sessionLocked = false;  // 跟踪当前会话是否被锁屏
 
 static void MonitorSpawn(const char* selfPath) {
     if (g_pi.hProcess) return;
@@ -779,9 +781,26 @@ int main(int argc, char* argv[]) {
                 CloseHandle(pi.hProcess);
                 CloseHandle(pi.hThread);
             }
+            if (m == WM_WTSSESSION_CHANGE) {
+                // 跟踪会话锁/解锁：锁屏时不 spawn，解锁时立即重新评估
+                if (w == WTS_SESSION_LOCK) {
+                    g_sessionLocked = true;
+                    // 锁屏时主动杀掉 renderer（双保险，避免 renderer 在锁屏期间继续消耗 GPU）
+                    if (MonitorRunning()) MonitorKill();
+                } else if (w == WTS_SESSION_UNLOCK) {
+                    g_sessionLocked = false;
+                }
+                return 0;
+            }
             if (m == WM_TIMER && w == 1) {
                 auto* pSelf = (char*)GetWindowLongPtrA(h, GWLP_USERDATA);
                 auto* pCfg  = (BlackholeConfig*)(pSelf + MAX_PATH);
+                // 锁屏期间不 spawn renderer（避免 spin-kill 循环）
+                if (g_sessionLocked) {
+                    bool running = MonitorRunning();
+                    if (running) MonitorKill();
+                    return DefWindowProcA(h, m, w, l);
+                }
                 bool idle = isIdle((DWORD)pCfg->idleSec * 1000) && (pCfg->videoAsIdle || !isWatchingVideo());
                 bool running = MonitorRunning();
                 if (pCfg->mode == 0) {
@@ -807,6 +826,9 @@ int main(int argc, char* argv[]) {
         nid.hWnd = monHwnd;
         Shell_NotifyIconA(NIM_ADD, &nid);
 
+        // 注册会话通知（跟踪锁屏/解锁，避免锁屏后 renderer 失效、解锁后黑屏）
+        WTSRegisterSessionNotification(monHwnd, NOTIFY_FOR_THIS_SESSION);
+
         // Start renderer immediately in mode 0
         if (cfg.mode == 0) MonitorSpawn(selfPath);
 
@@ -817,6 +839,7 @@ int main(int argc, char* argv[]) {
         while (GetMessageA(&msg, NULL, 0, 0)) { TranslateMessage(&msg); DispatchMessageA(&msg); }
 
         KillTimer(monHwnd, 1);
+        WTSUnRegisterSessionNotification(monHwnd);
         Shell_NotifyIconA(NIM_DELETE, &nid);
         MonitorKill();
         return 0;

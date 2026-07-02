@@ -1,5 +1,5 @@
 $env:PATH = "C:\msys64\ucrt64\bin;C:\msys64\usr\bin;$env:PATH"
-$ws = "d:\Projects\ghostty-blackhole-main-main"
+$ws = "d:\ghostty-blackhole-main-main"
 
 # 编译资源文件（包含图标）- 使用 coff 格式
 Write-Host "Compiling resource file..."
@@ -30,7 +30,7 @@ $resourceFile = if (Test-Path "$ws\build\resource.o") { "$ws\build\resource.o" }
     -I"$ws\src\imgui" `
     -I"C:\msys64\ucrt64\include" `
     -L"C:\msys64\ucrt64\lib" `
-    -lglfw3 -lopengl32 -lgdi32 -ld3d11 -ldxgi -lruntimeobject -ldwmapi -lcomctl32 -lole32 -ladvapi32 `
+    -lglfw3 -lopengl32 -lgdi32 -ld3d11 -ldxgi -lruntimeobject -ldwmapi -lcomctl32 -lole32 -ladvapi32 -lwtsapi32 `
     -mwindows 2>&1
 
 if ($LASTEXITCODE -eq 0) {

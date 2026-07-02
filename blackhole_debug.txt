@@ -31,13 +31,13 @@
 
 [OK] Program linked (ID=3)
 [OK] Shader program created (ID=3)
-[Init] Random spawn: home=(0.71,0.48) phase=4.13 presetOff=3.3
+[Init] Random spawn: home=(0.37,0.36) phase=4.52 presetOff=52.1
 [Init] Warming up DXGI capture...
-[Warmup] Frame 1/5 pri(1920x1080) sum=9985
-[Warmup] Frame 2/5 pri(1920x1080) sum=9984
-[Warmup] Frame 3/5 pri(1920x1080) sum=9983
-[Warmup] Frame 4/5 pri(1920x1080) sum=9984
-[Warmup] Frame 5/5 pri(1920x1080) sum=9984
+[Warmup] Frame 1/5 pri(1920x1080) sum=12850
+[Warmup] Frame 2/5 pri(1920x1080) sum=12850
+[Warmup] Frame 3/5 pri(1920x1080) sum=12850
+[Warmup] Frame 4/5 pri(1920x1080) sum=12850
+[Warmup] Frame 5/5 pri(1920x1080) sum=12850
 [OK] DXGI warmup complete: 5 frames
 [Init] Showing window...
 [OK] Ready, entering main loop

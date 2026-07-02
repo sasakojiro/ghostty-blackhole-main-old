@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstring>
 #include <dwmapi.h>
+#include <wtsapi32.h>
 
 #ifndef DWMWA_BORDER_COLOR
 #define DWMWA_BORDER_COLOR 34
@@ -59,6 +60,12 @@ static LRESULT CALLBACK WGLWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_MOUSEACTIVATE:return MA_NOACTIVATEANDEAT;
     case WM_NCCALCSIZE:   return 0;
     case WM_ERASEBKGND:   return 1;
+    // 锁屏时主动退出：让 monitor 重新拉起干净的 renderer，
+    // 避免 DXGI/WGC 捕获器在锁屏后失效返回黑帧、窗口遮住桌面
+    case WM_WTSSESSION_CHANGE:
+        fprintf(stderr, "[Win32GL] WM_WTSSESSION_CHANGE w=%llu\n", (unsigned long long)wp);
+        if (wp == WTS_SESSION_LOCK && state) state->shouldClose = true;
+        return 0;
     }
     return DefWindowProcW(hwnd, msg, wp, lp);
 }
@@ -217,6 +224,11 @@ bool Win32GL_Init(Win32GL& wgl, const char* title, int x, int y, int width, int 
     state->newWidth    = width;
     state->newHeight   = height;
     SetWindowLongPtrW(wgl.hwnd, GWLP_USERDATA, (LONG_PTR)state);
+
+    // 12. 注册会话通知（用于锁屏时主动退出）
+    BOOL wtsOk = WTSRegisterSessionNotification(wgl.hwnd, NOTIFY_FOR_THIS_SESSION);
+    fprintf(stderr, "[Win32GL] WTSRegisterSessionNotification: %s (err=%lu)\n",
+            wtsOk ? "OK" : "FAILED", wtsOk ? 0 : GetLastError());
 
     wgl.active = true;
     fprintf(stderr, "[Win32GL] Window ready: %dx%d\n", width, height);
@@ -403,6 +415,8 @@ void Win32GL_Shutdown(Win32GL& wgl) {
     if (wgl.hwnd) {
         SetWindowPos(wgl.hwnd, nullptr, -32000, -32000, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOSENDCHANGING);
         ShowWindow(wgl.hwnd, SW_HIDE);
+        // 反注册会话通知（与 Init 配对）
+        WTSUnRegisterSessionNotification(wgl.hwnd);
     }
 
     // 安全措施：确保系统光标已恢复（正常流程不会隐藏光标，
